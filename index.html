@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meri Awaaz – Text / PDF se MP3</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --ink:#1f2328; --muted:#6b6f76; --accent:#c2255c; --line:#e6e2d9; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16171a; --card:#202226; --ink:#ececec; --muted:#9aa0a6; --accent:#f06595; --line:#33363c; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", "Nirmala UI", sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:860px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { margin:0 0 4px; font-size:28px; }
+  .sub { color:var(--muted); margin:0 0 22px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
+  label.small { font-size:13px; color:var(--muted); display:block; margin-bottom:6px; }
+  textarea { width:100%; min-height:260px; padding:12px; font-size:16px; line-height:1.6; border:1px solid var(--line);
+             border-radius:10px; background:transparent; color:var(--ink); resize:vertical; font-family:inherit; }
+  .row { display:flex; flex-wrap:wrap; gap:14px; align-items:end; }
+  .row > div { flex:1 1 200px; }
+  select, input[type=range], input[type=text] { width:100%; }
+  select, input[type=text] { padding:9px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:15px; }
+  button, a.btn { border:0; border-radius:10px; padding:12px 20px; font-size:16px; cursor:pointer; font-weight:600; text-decoration:none; display:inline-block; }
+  .primary { background:var(--accent); color:#fff; }
+  .ghost { background:transparent; border:1px solid var(--line); color:var(--ink); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .meta { font-size:13px; color:var(--muted); margin-top:8px; }
+  .bar { height:8px; background:var(--line); border-radius:6px; overflow:hidden; margin-top:14px; }
+  .bar > i { display:block; height:100%; width:0; background:var(--accent); transition:width .3s; }
+  audio { width:100%; margin-top:14px; }
+  #result { display:none; }
+  .tip { font-size:13px; color:var(--muted); line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎙️ Meri Awaaz</h1>
+  <p class="sub">Text ya PDF daalo — Hindi, English ya Hinglish — natural Indian awaaz me suno aur MP3 download karo.</p>
+
+  <div class="card">
+    <label class="small">PDF ya .txt file chuniye (optional)</label>
+    <input type="file" id="pdf" accept="application/pdf,.pdf,.txt">
+    <div id="pdfStatus" class="meta"></div>
+  </div>
+
+  <div class="card">
+    <label class="small">Ya yahan text likhiye / paste kariye</label>
+    <textarea id="text" placeholder="नमस्ते! Yahan apna text daaliye... Aap Hinglish me bhi likh sakte ho."></textarea>
+    <div class="meta" id="count">0 words</div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label class="small">Awaaz</label>
+        <select id="voice">
+          <option value="hi-IN-SwaraNeural">👩 Swara – Hindi ladki (Hindi / Hinglish ke liye best)</option>
+          <option value="en-IN-NeerjaNeural">👩 Neerja – Indian English ladki</option>
+          <option value="en-IN-NeerjaExpressiveNeural">👩 Neerja Expressive – zyada bhaav wali</option>
+          <option value="hi-IN-MadhurNeural">👨 Madhur – Hindi ladka</option>
+          <option value="en-IN-PrabhatNeural">👨 Prabhat – Indian English ladka</option>
+        </select>
+      </div>
+      <div>
+        <label class="small">Speed: <b id="rateV">0</b>%</label>
+        <input type="range" id="rate" min="-50" max="100" step="5" value="0">
+      </div>
+      <div>
+        <label class="small">Pitch: <b id="pitchV">0</b></label>
+        <input type="range" id="pitch" min="-30" max="30" step="2" value="0">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button class="primary" id="make">🎧 Audio banao</button>
+      <button class="ghost" id="sample">Pehle sample suno</button>
+    </div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="meta" id="status"></div>
+
+    <div id="result">
+      <audio id="player" controls></audio>
+      <div class="row" style="margin-top:12px">
+        <div><label class="small">File ka naam</label><input type="text" id="fname" value="meri-awaaz"></div>
+        <div style="flex:0 0 auto"><a class="btn primary" id="dl" href="#">⬇ MP3 Download</a></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="tip">
+    💡 Ye awaazein Microsoft ki free "Neural" awaazein hain, isliye <b>internet on hona chahiye</b>.
+    Bahut lamba text (jaise poori kitaab) banne me kuch minute lag sakte hain — progress bar dekhte rahiye.<br>
+    Scan ki hui (photo wali) PDF ka text nahi nikal sakta.
+  </p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let currentId = null;
+
+['voice','rate','pitch'].forEach(k => {
+  const saved = localStorage.getItem(k);
+  if (saved !== null) $(k).value = saved;
+  $(k).addEventListener('input', () => { localStorage.setItem(k, $(k).value); showVals(); });
+});
+function showVals() { $('rateV').textContent = $('rate').value; $('pitchV').textContent = $('pitch').value; }
+showVals();
+
+$('text').addEventListener('input', updateCount);
+function updateCount() {
+  $('count').textContent = $('text').value.trim().split(/\s+/).filter(Boolean).length + ' words';
+}
+
+async function generate(text) {
+  $('make').disabled = $('sample').disabled = true;
+  $('result').style.display = 'none';
+  $('prog').style.width = '0';
+  $('status').textContent = 'Audio ban raha hai...';
+  try {
+    const r = await fetch('/api/start', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text, voice: $('voice').value, rate: +$('rate').value, pitch: +$('pitch').value })
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'kuch galat hua');
+    currentId = j.id;
+    while (true) {
+      await new Promise(res => setTimeout(res, 700));
+      const s = await (await fetch('/api/status?id=' + currentId)).json();
+      if (s.error) throw new Error(s.error);
+      if (s.total) {
+        const pct = Math.round(s.done / s.total * 100);
+        $('prog').style.width = pct + '%';
+        $('status').textContent = `Audio ban raha hai... ${pct}% (${s.done}/${s.total} hisse)`;
+      }
+      if (s.finished) break;
+    }
+    $('player').src = '/api/audio?id=' + currentId;
+    $('result').style.display = 'block';
+    $('status').textContent = '✔ Taiyaar! Suniye ya download kariye.';
+    $('player').play().catch(() => {});
+  } catch (e) {
+    $('status').textContent = '❌ ' + e.message + ' (Kya kaali window abhi bhi khuli hai aur internet chal raha hai?)';
+  } finally {
+    $('make').disabled = $('sample').disabled = false;
+  }
+}
+
+$('make').onclick = () => {
+  const t = $('text').value.trim();
+  if (!t) { alert('Pehle kuch text likhiye ya PDF chuniye.'); return; }
+  generate(t);
+};
+$('sample').onclick = () => generate(
+  $('voice').value.startsWith('hi')
+    ? 'नमस्ते! मैं आपकी अपनी आवाज़ हूँ। Aap jo bhi likhenge, main use padh kar suna dungi.'
+    : 'Hello! I am your personal voice. Whatever you write, I will read it out for you.'
+);
+
+$('dl').onclick = e => {
+  e.preventDefault();
+  if (!currentId) return;
+  const name = encodeURIComponent($('fname').value.trim() || 'meri-awaaz');
+  location.href = `/api/audio?id=${currentId}&dl=1&name=${name}`;
+};
+
+// ---------- PDF / TXT ----------
+$('pdf').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const st = $('pdfStatus');
+  $('fname').value = f.name.replace(/\.[^.]+$/, '');
+  if (f.name.toLowerCase().endsWith('.txt')) {
+    $('text').value = await f.text(); updateCount(); st.textContent = '✔ Text file load ho gayi'; return;
+  }
+  if (!window.pdfjsLib) { st.textContent = 'PDF ke liye internet chahiye.'; return; }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  try {
+    st.textContent = 'PDF padh raha hoon...';
+    const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+    let all = '';
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const c = await (await pdf.getPage(p)).getTextContent();
+      let line = '', lastY = null;
+      for (const it of c.items) {
+        const y = it.transform[5];
+        if (lastY !== null && Math.abs(y - lastY) > 5) line += '\n';
+        line += it.str + (it.hasEOL ? '\n' : '');
+        lastY = y;
+      }
+      all += line + '\n\n';
+      st.textContent = `Page ${p} / ${pdf.numPages} padh liya...`;
+    }
+    all = all.trim();
+    if (!all) { st.textContent = 'Is PDF me text nahi mila (shayad scan ki hui hai).'; return; }
+    $('text').value = all; updateCount();
+    st.textContent = `✔ ${pdf.numPages} pages load ho gaye`;
+  } catch (err) {
+    st.textContent = 'PDF nahi khul payi: ' + err.message;
+  }
+};
+</script>
+</body>
+</html>
