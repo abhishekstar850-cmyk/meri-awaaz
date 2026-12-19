@@ -12,7 +12,7 @@ ALLOWED_VOICES = {
     "hi-IN-SwaraNeural", "en-IN-NeerjaNeural", "en-IN-NeerjaExpressiveNeural",
     "hi-IN-MadhurNeural", "en-IN-PrabhatNeural",
 }
-DEFAULT_VOICE = "en-US-EmmaMultilingualNeural"
+DEFAULT_VOICE = "hi-IN-SwaraNeural"
 JOBS = {}
 
 
@@ -153,7 +153,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, {"error": "text khaali hai"})
         if voice not in ALLOWED_VOICES:
             voice = DEFAULT_VOICE
-        rate = int(data.get("rate", -8)); pitch = int(data.get("pitch", 0))
+        rate = int(data.get("rate", -8)); pitch = int(data.get("pitch", 3))
         rate = f"{max(-50, min(100, rate)):+d}%"
         pitch = f"{max(-30, min(30, pitch)):+d}Hz"
         # purane jobs hata do taaki memory na bhare

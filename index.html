@@ -58,11 +58,10 @@
       <div>
         <label class="small">Awaaz</label>
         <select id="voice">
-          <option value="en-US-EmmaMultilingualNeural" selected>👩 Emma – sabse natural, bhaav ke saath (recommended)</option>
-          <option value="en-US-AvaMultilingualNeural">👩 Ava – natural, multilingual</option>
-          <option value="hi-IN-SwaraNeural">👩 Swara – Hindi ladki (Hindi / Hinglish ke liye best)</option>
+          <option value="hi-IN-SwaraNeural" selected>👩 Swara – sabse sahi aur saaf, Hindi + Hinglish (recommended)</option>
           <option value="en-IN-NeerjaNeural">👩 Neerja – Indian English ladki</option>
           <option value="en-IN-NeerjaExpressiveNeural">👩 Neerja Expressive – zyada bhaav wali</option>
+          <option value="en-US-EmmaMultilingualNeural">👩 Emma – meethi tone, par sirf देवनागरी Hindi ke liye (Hinglish me galti karti hai)</option>
           <option value="hi-IN-MadhurNeural">👨 Madhur – Hindi ladka</option>
           <option value="en-IN-PrabhatNeural">👨 Prabhat – Indian English ladka</option>
         </select>
@@ -73,7 +72,7 @@
       </div>
       <div>
         <label class="small">Pitch: <b id="pitchV">0</b></label>
-        <input type="range" id="pitch" min="-30" max="30" step="2" value="0">
+        <input type="range" id="pitch" min="-30" max="30" step="1" value="3">
       </div>
     </div>
   </div>
@@ -108,9 +107,9 @@ const $ = id => document.getElementById(id);
 let currentId = null;
 
 ['voice','rate','pitch'].forEach(k => {
-  const saved = localStorage.getItem('v2_' + k);
+  const saved = localStorage.getItem('v3_' + k);
   if (saved !== null) $(k).value = saved;
-  $(k).addEventListener('input', () => { localStorage.setItem('v2_' + k, $(k).value); showVals(); });
+  $(k).addEventListener('input', () => { localStorage.setItem('v3_' + k, $(k).value); showVals(); });
 });
 function showVals() { $('rateV').textContent = $('rate').value; $('pitchV').textContent = $('pitch').value; }
 showVals();
