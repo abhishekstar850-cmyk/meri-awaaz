@@ -8,38 +8,60 @@ import edge_tts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ALLOWED_VOICES = {
+    "en-US-EmmaMultilingualNeural", "en-US-AvaMultilingualNeural",
     "hi-IN-SwaraNeural", "en-IN-NeerjaNeural", "en-IN-NeerjaExpressiveNeural",
     "hi-IN-MadhurNeural", "en-IN-PrabhatNeural",
 }
+DEFAULT_VOICE = "en-US-EmmaMultilingualNeural"
 JOBS = {}
 
 
-def split_text(text, limit=1500):
-    """Lambe text ko sentences ke hisaab se chhote tukdon me baantna."""
-    text = re.sub(r"[ \t]+", " ", text).strip()
-    sentences = re.findall(r"[^.!?।॥\n]+[.!?।॥]*|\n+", text)
+def clean_text(text):
+    """Text ko saaf karna taaki awaaz atke nahi aur sahi jagah ruke."""
+    text = text.replace("\r", "")
+    text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)            # PDF me toote shabd jodna
+    text = re.sub(r"\n{2,}", "\u2029", text)                  # paragraph yaad rakhna
+    text = re.sub(r"(?<![.!?।॥:;,])\n(?=\S)", " ", text)      # beech me toote sentence jodna
+    text = text.replace("\n", " ").replace("\u2029", "\n\n")
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\s+([,.!?।॥])", r"\1", text)             # punctuation se pehle space hatana
+    text = re.sub(r"([,!?।॥])(?=\S)", r"\1 ", text)           # punctuation ke baad space
+    text = re.sub(r"\.{2,}|…", "... ", text)                   # ruk kar bolne ke liye
+    text = re.sub(r"[*_#~`|<>\[\]{}]", " ", text)              # faltu nishaan hatana
+    return text.strip()
+
+
+def split_text(text, limit=400):
+    """Text ko sentences me baantna; har tukde ke beech awaaz halki si rukti hai,
+    jisse padhna insaan jaisa lagta hai."""
+    text = clean_text(text)
+    sentences = re.findall(r"[^.!?।॥\n]+(?:\.\.\.|[.!?।॥]+)?|\n+", text)
     chunks, cur = [], ""
     for s in sentences:
+        if s.startswith("\n"):
+            if cur:
+                chunks.append(cur); cur = ""
+            continue
         s = s.strip()
         if not s:
             continue
         while len(s) > limit:
-            cut = s.rfind(" ", 0, limit)
+            cut = max(s.rfind(", ", 0, limit), s.rfind(" ", 0, limit) if s.rfind(", ", 0, limit) < limit // 2 else -1)
             cut = cut if cut > 0 else limit
             if cur:
                 chunks.append(cur); cur = ""
-            chunks.append(s[:cut]); s = s[cut:].strip()
-        if len(cur) + len(s) + 1 > limit:
+            chunks.append(s[:cut + 1].strip()); s = s[cut + 1:].strip()
+        if cur and len(cur) + len(s) + 1 > limit:
             chunks.append(cur); cur = s
         else:
             cur = (cur + " " + s).strip()
     if cur:
         chunks.append(cur)
-    return chunks
+    return [c for c in chunks if re.search(r"\w", c)]
 
 
 async def synth_chunk(chunk, voice, rate, pitch):
-    for attempt in range(4):
+    for attempt in range(5):
         try:
             data = bytearray()
             com = edge_tts.Communicate(chunk, voice, rate=rate, pitch=pitch)
@@ -48,20 +70,20 @@ async def synth_chunk(chunk, voice, rate, pitch):
                     data += part["data"]
             if data:
                 return bytes(data)
-        except Exception as e:
-            err = e
-            await asyncio.sleep(1.5 * (attempt + 1))
+        except Exception:
+            pass
+        await asyncio.sleep(1.5 * (attempt + 1))
     raise RuntimeError("Internet ya server problem, dobara try kariye.")
 
 
 def run_job(job_id, text, voice, rate, pitch):
     job = JOBS[job_id]
     try:
-        chunks = split_text(text, 1000)
+        chunks = split_text(text)
         job["total"] = len(chunks)
 
         async def go():
-            sem = asyncio.Semaphore(4)  # ek saath 4 hisse banao, taaki jaldi ho
+            sem = asyncio.Semaphore(6)  # ek saath 6 hisse banao, taaki jaldi ho
 
             async def one(ch):
                 async with sem:
@@ -126,12 +148,12 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return self.send(400, {"error": "galat request"})
         text = (data.get("text") or "").strip()
-        voice = data.get("voice") or "hi-IN-SwaraNeural"
+        voice = data.get("voice") or DEFAULT_VOICE
         if not text:
             return self.send(400, {"error": "text khaali hai"})
         if voice not in ALLOWED_VOICES:
-            voice = "hi-IN-SwaraNeural"
-        rate = int(data.get("rate", 0)); pitch = int(data.get("pitch", 0))
+            voice = DEFAULT_VOICE
+        rate = int(data.get("rate", -8)); pitch = int(data.get("pitch", 0))
         rate = f"{max(-50, min(100, rate)):+d}%"
         pitch = f"{max(-30, min(30, pitch)):+d}Hz"
         # purane jobs hata do taaki memory na bhare

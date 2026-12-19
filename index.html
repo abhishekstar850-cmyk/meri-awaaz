@@ -58,6 +58,8 @@
       <div>
         <label class="small">Awaaz</label>
         <select id="voice">
+          <option value="en-US-EmmaMultilingualNeural" selected>👩 Emma – sabse natural, bhaav ke saath (recommended)</option>
+          <option value="en-US-AvaMultilingualNeural">👩 Ava – natural, multilingual</option>
           <option value="hi-IN-SwaraNeural">👩 Swara – Hindi ladki (Hindi / Hinglish ke liye best)</option>
           <option value="en-IN-NeerjaNeural">👩 Neerja – Indian English ladki</option>
           <option value="en-IN-NeerjaExpressiveNeural">👩 Neerja Expressive – zyada bhaav wali</option>
@@ -67,7 +69,7 @@
       </div>
       <div>
         <label class="small">Speed: <b id="rateV">0</b>%</label>
-        <input type="range" id="rate" min="-50" max="100" step="5" value="0">
+        <input type="range" id="rate" min="-50" max="100" step="2" value="-8">
       </div>
       <div>
         <label class="small">Pitch: <b id="pitchV">0</b></label>
@@ -94,7 +96,8 @@
   </div>
 
   <p class="tip">
-    💡 Ye awaazein Microsoft ki free "Neural" awaazein hain, isliye <b>internet on hona chahiye</b>.
+    💡 <b>Sabse saaf awaaz ke liye Hindi ko देवनागरी lipi me likhiye.</b> Comma (,), poorn viraam (।), "..." aur "!" lagane se awaaz sahi jagah rukti hai aur bhaav ke saath bolti hai.<br>
+    Ye awaazein Microsoft ki free "Neural" awaazein hain, isliye <b>internet on hona chahiye</b>.
     Bahut lamba text (jaise poori kitaab) banne me kuch minute lag sakte hain — progress bar dekhte rahiye.<br>
     Scan ki hui (photo wali) PDF ka text nahi nikal sakta.
   </p>
@@ -105,9 +108,9 @@ const $ = id => document.getElementById(id);
 let currentId = null;
 
 ['voice','rate','pitch'].forEach(k => {
-  const saved = localStorage.getItem(k);
+  const saved = localStorage.getItem('v2_' + k);
   if (saved !== null) $(k).value = saved;
-  $(k).addEventListener('input', () => { localStorage.setItem(k, $(k).value); showVals(); });
+  $(k).addEventListener('input', () => { localStorage.setItem('v2_' + k, $(k).value); showVals(); });
 });
 function showVals() { $('rateV').textContent = $('rate').value; $('pitchV').textContent = $('pitch').value; }
 showVals();
@@ -158,7 +161,7 @@ $('make').onclick = () => {
   generate(t);
 };
 $('sample').onclick = () => generate(
-  $('voice').value.startsWith('hi')
+  !$('voice').value.startsWith('en-IN')
     ? 'नमस्ते! मैं आपकी अपनी आवाज़ हूँ। Aap jo bhi likhenge, main use padh kar suna dungi.'
     : 'Hello! I am your personal voice. Whatever you write, I will read it out for you.'
 );
